@@ -15,7 +15,7 @@ typedef struct _motor_Motor_obj_t {
     mp_obj_t control;
 } motor_Motor_obj_t;
 
-const mp_obj_type_t motor_Motor_type;
+extern const mp_obj_type_t motor_Motor_type;
 
 // pybricks.builtins.DCMotor class object
 typedef struct _motor_DCMotor_obj_t {
@@ -23,6 +23,6 @@ typedef struct _motor_DCMotor_obj_t {
     pbio_dcmotor_t *dcmotor;
 } motor_DCMotor_obj_t;
 
-const mp_obj_type_t motor_DCMotor_type;
+extern const mp_obj_type_t motor_DCMotor_type;
 
 #endif // PBDRV_CONFIG_NUM_MOTOR_CONTROLLER
