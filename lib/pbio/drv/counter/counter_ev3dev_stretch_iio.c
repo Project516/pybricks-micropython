@@ -125,6 +125,11 @@ static pbio_error_t counter_ev3dev_stretch_iio_init() {
         snprintf(buf, sizeof(buf), "%s/in_frequency%d_input", udev_list_entry_get_name(entry), i);
         data->rate = fopen(buf, "r");
         if (!data->rate) {
+            // Newer kernels have a different name for the same value.
+            snprintf(buf, sizeof(buf), "%s/in_anglvel%d_input", udev_list_entry_get_name(entry), i);
+            data->rate = fopen(buf, "r");
+        }
+        if (!data->rate) {
             dbg_err("failed to open rate attribute");
             continue;
         }
