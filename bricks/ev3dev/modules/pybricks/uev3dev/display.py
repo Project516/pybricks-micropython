@@ -6,7 +6,7 @@
 from mmap import mmap
 
 from framebuf import FrameBuffer
-from framebuf import MONO_HLSB, RGB565, XRGB8888
+from framebuf import RGB565, XRGB8888
 from uctypes import addressof
 from uctypes import sizeof
 from uctypes import struct
@@ -18,9 +18,7 @@ from uctypes import UINT64
 from uctypes import ULONG
 from ufcntl import ioctl
 
-from ._wand import CompositeOp
-from ._wand import MagickWand
-from ._wand import PixelWand
+from media_ev3dev_c import Image
 
 _FBIOGET_VSCREENINFO = 0x4600
 _FBIOGET_FSCREENINFO = 0x4602
@@ -136,6 +134,17 @@ class _Screen():
         self._mmap.seek(0)
         self._mmap.write(data)
 
+    @property
+    def format(self):
+        """Gets the framebuf format of the screen"""
+        if self._fix_info.visual != _FB_VISUAL_TRUECOLOR:
+            raise RuntimeError("Unsupported fbdev color format")
+        if self.bpp == 32:
+            return XRGB8888
+        if self.bpp == 16:
+            return RGB565
+        raise RuntimeError("Unsupported pixel depth")
+
     def framebuffer(self):
         """Creates a new framebuffer for the screen
 
@@ -143,15 +152,7 @@ class _Screen():
         object to be passed to self.update()
         """
         data = bytearray(self._fix_info.line_length * self.height)
-        if self._fix_info.visual != _FB_VISUAL_TRUECOLOR:
-            raise RuntimeError("Unsupported fbdev color format")
-        if self.bpp == 32:
-            format = XRGB8888
-        elif self.bpp == 16:
-            format = RGB565
-        else:
-            raise RuntimeError("Unsupported pixel depth")
-        fbuf = FrameBuffer(data, self.width, self.height, format,
+        fbuf = FrameBuffer(data, self.width, self.height, self.format,
                            self._fix_info.line_length * 8 // self.bpp)
         return fbuf, data
 
@@ -216,7 +217,8 @@ class Display():
         """
         if clear:
             self._fb.fill(_Screen.WHITE)
-        self._fb.blit(image_file._framebuf, x, y, 1)
+        # white is transparent
+        self._fb.blit(image_file._framebuf, x, y, image_file._white)
         self._screen.update(self._data)
 
     def reset_screen(self):
@@ -232,21 +234,9 @@ class ImageFile():
         filename (str): The file path
     """
     def __init__(self, filename, display):
-        with MagickWand() as wand:
-            wand.read_image(filename)
-
-            # make the image fit
-            self.width, self.height = wand.image_width, wand.image_height
-            disp_w, disp_h = display._screen.width, display._screen.height
-            if self.width > disp_w or self.height > disp_h:
-                # FIXME: figure out which resize method is best and shrink the
-                # image
-                pass
-
-            wand.image_format = 'GRAY'
-            wand.image_depth = 1
-
-            # then convert to micropython framebuf so we can blit
-            data = wand.image_blob
-            self._framebuf = FrameBuffer(data, wand.image_width,
-                                         wand.image_height, MONO_HLSB)
+        # FIXME: images that are larger than the screen are cut off
+        image = Image(filename)
+        self.width, self.height = image.width, image.height
+        format = display._screen.format
+        self._white = 0xFFFFFF if format == XRGB8888 else 0xFFFF
+        self._framebuf = FrameBuffer(image, self.width, self.height, format)

@@ -210,6 +210,16 @@ STATIC mp_obj_t ev3dev_Image___del__(mp_obj_t self_in) {
 }
 STATIC MP_DEFINE_CONST_FUN_OBJ_1(ev3dev_Image___del___obj, ev3dev_Image___del__);
 
+// The pixels, in the format of the screen
+STATIC mp_int_t ev3dev_Image_get_buffer(mp_obj_t self_in, mp_buffer_info_t *bufinfo, mp_uint_t flags) {
+    ev3dev_Image_obj_t *self = MP_OBJ_TO_PTR(self_in);
+    bufinfo->buf = self->context->frame.base_address.plane0;
+    bufinfo->len = grx_screen_get_context_size(grx_context_get_width(self->context),
+        grx_context_get_height(self->context));
+    bufinfo->typecode = 'B';
+    return 0;
+}
+
 // Ensure that screen has been cleared before we start drawing anything else
 STATIC void clear_once(ev3dev_Image_obj_t *self) {
     if (self->cleared) {
@@ -606,5 +616,6 @@ const mp_obj_type_t pb_type_ev3dev_Image = {
     { &mp_type_type },
     .name = MP_QSTR_Image,
     .make_new = ev3dev_Image_make_new,
+    .buffer_p = { .get_buffer = ev3dev_Image_get_buffer },
     .locals_dict = (mp_obj_dict_t*)&ev3dev_Image_locals_dict,
 };
